@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>메이플 사냥 수익표</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #e8e8e8;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 {
+    text-align: center;
+    margin-bottom: 24px;
+    font-size: 28px;
+    color: #ffd700;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+  }
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    background: rgba(255,255,255,0.05);
+    padding: 16px 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    align-items: center;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .top-bar label { font-size: 14px; color: #b0b0c0; }
+  .top-bar input {
+    background: #0f1828;
+    border: 1px solid #2a3550;
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    width: 140px;
+  }
+  .top-bar input:focus { outline: none; border-color: #ffd700; }
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .nav button {
+    background: #2a3550;
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.2s;
+  }
+  .nav button:hover { background: #3a4570; }
+  .nav h2 { font-size: 22px; color: #ffd700; }
+
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    background: rgba(255,255,255,0.03);
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .day-header {
+    text-align: center;
+    padding: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    color: #b0b0c0;
+  }
+  .day-header.sun { color: #ff6b6b; }
+  .day-header.sat { color: #74c0fc; }
+
+  .day-cell {
+    background: #0f1828;
+    border: 1px solid #1f2a44;
+    border-radius: 8px;
+    padding: 8px;
+    min-height: 90px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .day-cell:hover { border-color: #ffd700; background: #15203a; }
+  .day-cell.empty { background: transparent; border: none; cursor: default; }
+  .day-cell.today { border-color: #74c0fc; box-shadow: 0 0 8px rgba(116,192,252,0.3); }
+  .day-cell.has-data { background: #1a2540; }
+
+  .day-num { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .day-num.sun { color: #ff6b6b; }
+  .day-num.sat { color: #74c0fc; }
+  .day-info { font-size: 11px; color: #b8d4ff; line-height: 1.4; }
+  .day-total { font-size: 11px; color: #ffd700; font-weight: 600; margin-top: 4px; }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .summary-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .summary-card h3 {
+    font-size: 16px;
+    color: #ffd700;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(255,215,0,0.2);
+    padding-bottom: 8px;
+  }
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 14px;
+  }
+  .summary-row.total {
+    border-top: 1px solid rgba(255,255,255,0.1);
+    margin-top: 8px;
+    padding-top: 12px;
+    font-weight: 700;
+    color: #ffd700;
+    font-size: 16px;
+  }
+  .summary-row .label { color: #b0b0c0; }
+  .summary-row .value { color: #fff; font-family: 'Courier New', monospace; }
+
+  .week-table {
+    width: 100%;
+    font-size: 13px;
+    border-collapse: collapse;
+  }
+  .week-table th, .week-table td {
+    padding: 8px;
+    text-align: right;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .week-table th { color: #b0b0c0; font-weight: 500; text-align: center; }
+  .week-table td:first-child { text-align: left; color: #b8d4ff; }
+  .week-table tr:last-child td { border-bottom: none; }
+
+  /* Modal */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: #1a2540;
+    padding: 24px;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 400px;
+    border: 1px solid #2a3550;
+  }
+  .modal h3 { margin-bottom: 16px; color: #ffd700; }
+  .modal-row { margin-bottom: 14px; }
+  .modal-row label {
+    display: block;
+    font-size: 13px;
+    color: #b0b0c0;
+    margin-bottom: 6px;
+  }
+  .modal-row input {
+    width: 100%;
+    background: #0f1828;
+    border: 1px solid #2a3550;
+    color: #fff;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .modal-row input:focus { outline: none; border-color: #ffd700; }
+  .modal-total {
+    background: #0f1828;
+    padding: 12px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    text-align: center;
+    color: #ffd700;
+    font-weight: 600;
+  }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal-actions button {
+    border: none;
+    padding: 10px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .btn-save { background: #ffd700; color: #1a1a2e; font-weight: 600; }
+  .btn-cancel { background: #2a3550; color: #fff; }
+  .btn-delete { background: #c92a2a; color: #fff; margin-right: auto; }
+
+  @media (max-width: 768px) {
+    .summary-grid { grid-template-columns: 1fr; }
+    .day-cell { min-height: 70px; padding: 4px; }
+    .day-info, .day-total { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🍁 메이플 사냥 수익표</h1>
+
+  <div class="top-bar">
+    <label>조각 개당 가격 (메소):</label>
+    <input type="number" id="fragmentPrice" min="0" placeholder="예: 50000">
+    <span id="priceDisplay" style="color:#ffd700;font-size:13px;"></span>
+  </div>
+
+  <div class="nav">
+    <button onclick="changeMonth(-1)">◀ 이전</button>
+    <h2 id="monthLabel"></h2>
+    <button onclick="changeMonth(1)">다음 ▶</button>
+  </div>
+
+  <div class="calendar" id="calendar"></div>
+
+  <div class="summary-grid">
+    <div class="summary-card">
+      <h3>📅 주간 결산</h3>
+      <table class="week-table" id="weekTable"></table>
+    </div>
+    <div class="summary-card">
+      <h3>📊 월간 결산</h3>
+      <div id="monthSummary"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="modalDate"></h3>
+    <div class="modal-row">
+      <label>획득 메소</label>
+      <input type="number" id="inputMeso" min="0" placeholder="0">
+    </div>
+    <div class="modal-row">
+      <label>획득 조각 (개수)</label>
+      <input type="number" id="inputFragment" min="0" placeholder="0">
+    </div>
+    <div class="modal-total" id="modalTotal">최종 금액: 0 메소</div>
+    <div class="modal-actions">
+      <button class="btn-delete" onclick="deleteEntry()">삭제</button>
+      <button class="btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-save" onclick="saveEntry()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'mapleIncomeData';
+const PRICE_KEY = 'mapleFragmentPrice';
+
+let state = {
+  data: {},          // { 'YYYY-MM-DD': { meso: number, fragment: number } }
+  fragmentPrice: 0,
+  viewYear: 0,
+  viewMonth: 0,      // 0-11
+  editingDate: null
+};
+
+// ---------- 저장 / 로드 ----------
+function loadState() {
+  try {
+    state.data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    state.fragmentPrice = Number(localStorage.getItem(PRICE_KEY) || 0);
+  } catch (e) {
+    state.data = {};
+    state.fragmentPrice = 0;
+  }
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+}
+function savePrice() {
+  localStorage.setItem(PRICE_KEY, String(state.fragmentPrice));
+}
+
+// ---------- 유틸 ----------
+function fmt(n) {
+  return Number(n || 0).toLocaleString('ko-KR');
+}
+function dateKey(y, m, d) {
+  return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function dayTotal(entry) {
+  if (!entry) return 0;
+  return (entry.meso || 0) + (entry.fragment || 0) * state.fragmentPrice;
+}
+
+// ---------- 렌더링 ----------
+function render() {
+  document.getElementById('monthLabel').textContent =
+    `${state.viewYear}년 ${state.viewMonth + 1}월`;
+  renderCalendar();
+  renderWeekSummary();
+  renderMonthSummary();
+  document.getElementById('priceDisplay').textContent =
+    state.fragmentPrice > 0 ? `(${fmt(state.fragmentPrice)} 메소/개)` : '';
+}
+
+function renderCalendar() {
+  const cal = document.getElementById('calendar');
+  cal.innerHTML = '';
+  const headers = ['일','월','화','수','목','금','토'];
+  headers.forEach((h, i) => {
+    const el = document.createElement('div');
+    el.className = 'day-header' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '');
+    el.textContent = h;
+    cal.appendChild(el);
+  });
+
+  const firstDay = new Date(state.viewYear, state.viewMonth, 1).getDay();
+  const lastDate = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
+  const today = new Date();
+  const todayKey = dateKey(today.getFullYear(), today.getMonth(), today.getDate());
+
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'day-cell empty';
+    cal.appendChild(el);
+  }
+
+  for (let d = 1; d <= lastDate; d++) {
+    const key = dateKey(state.viewYear, state.viewMonth, d);
+    const entry = state.data[key];
+    const dow = new Date(state.viewYear, state.viewMonth, d).getDay();
+
+    const cell = document.createElement('div');
+    cell.className = 'day-cell';
+    if (entry) cell.classList.add('has-data');
+    if (key === todayKey) cell.classList.add('today');
+    cell.onclick = () => openModal(key);
+
+    const numCls = dow === 0 ? ' sun' : dow === 6 ? ' sat' : '';
+    let html = `<div class="day-num${numCls}">${d}</div>`;
+    if (entry) {
+      html += `<div class="day-info">메소: ${fmt(entry.meso)}<br>조각: ${fmt(entry.fragment)}</div>`;
+      html += `<div class="day-total">${fmt(dayTotal(entry))}</div>`;
+    }
+    cell.innerHTML = html;
+    cal.appendChild(cell);
+  }
+}
+
+function renderWeekSummary() {
+  const tbl = document.getElementById('weekTable');
+  const lastDate = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
+  const weeks = {}; // weekIndex => {meso, fragment, total, range}
+
+  for (let d = 1; d <= lastDate; d++) {
+    const date = new Date(state.viewYear, state.viewMonth, d);
+    const firstDay = new Date(state.viewYear, state.viewMonth, 1).getDay();
+    const weekIdx = Math.floor((d - 1 + firstDay) / 7);
+    const key = dateKey(state.viewYear, state.viewMonth, d);
+    const entry = state.data[key];
+
+    if (!weeks[weekIdx]) weeks[weekIdx] = { meso:0, fragment:0, total:0, start:d, end:d };
+    weeks[weekIdx].end = d;
+    if (entry) {
+      weeks[weekIdx].meso += entry.meso || 0;
+      weeks[weekIdx].fragment += entry.fragment || 0;
+      weeks[weekIdx].total += dayTotal(entry);
+    }
+  }
+
+  let html = `<tr><th>주차</th><th>메소</th><th>조각</th><th>합계</th></tr>`;
+  Object.keys(weeks).forEach(k => {
+    const w = weeks[k];
+    html += `<tr>
+      <td>${Number(k)+1}주 (${w.start}~${w.end}일)</td>
+      <td>${fmt(w.meso)}</td>
+      <td>${fmt(w.fragment)}</td>
+      <td style="color:#ffd700;">${fmt(w.total)}</td>
+    </tr>`;
+  });
+  tbl.innerHTML = html;
+}
+
+function renderMonthSummary() {
+  const lastDate = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
+  let totalMeso = 0, totalFrag = 0, totalAll = 0, daysLogged = 0;
+
+  for (let d = 1; d <= lastDate; d++) {
+    const key = dateKey(state.viewYear, state.viewMonth, d);
+    const entry = state.data[key];
+    if (entry && (entry.meso > 0 || entry.fragment > 0)) {
+      totalMeso += entry.meso || 0;
+      totalFrag += entry.fragment || 0;
+      totalAll += dayTotal(entry);
+      daysLogged++;
+    }
+  }
+  const fragValue = totalFrag * state.fragmentPrice;
+  const avgPerDay = daysLogged > 0 ? Math.round(totalAll / daysLogged) : 0;
+
+  document.getElementById('monthSummary').innerHTML = `
+    <div class="summary-row"><span class="label">기록한 날</span><span class="value">${daysLogged}일</span></div>
+    <div class="summary-row"><span class="label">총 메소</span><span class="value">${fmt(totalMeso)}</span></div>
+    <div class="summary-row"><span class="label">총 조각 수</span><span class="value">${fmt(totalFrag)} 개</span></div>
+    <div class="summary-row"><span class="label">조각 환산액</span><span class="value">${fmt(fragValue)}</span></div>
+    <div class="summary-row"><span class="label">일평균</span><span class="value">${fmt(avgPerDay)}</span></div>
+    <div class="summary-row total"><span>월 총 수익</span><span>${fmt(totalAll)} 메소</span></div>
+  `;
+}
+
+// ---------- 모달 ----------
+function openModal(key) {
+  state.editingDate = key;
+  const entry = state.data[key] || { meso: 0, fragment: 0 };
+  document.getElementById('modalDate').textContent = key + ' 입력';
+  document.getElementById('inputMeso').value = entry.meso || '';
+  document.getElementById('inputFragment').value = entry.fragment || '';
+  updateModalTotal();
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  state.editingDate = null;
+}
+function updateModalTotal() {
+  const m = Number(document.getElementById('inputMeso').value) || 0;
+  const f = Number(document.getElementById('inputFragment').value) || 0;
+  const total = m + f * state.fragmentPrice;
+  document.getElementById('modalTotal').textContent =
+    `최종 금액: ${fmt(total)} 메소  (메소 ${fmt(m)} + 조각 ${fmt(f)}개 × ${fmt(state.fragmentPrice)})`;
+}
+function saveEntry() {
+  if (!state.editingDate) return;
+  const m = Number(document.getElementById('inputMeso').value) || 0;
+  const f = Number(document.getElementById('inputFragment').value) || 0;
+  if (m === 0 && f === 0) {
+    delete state.data[state.editingDate];
+  } else {
+    state.data[state.editingDate] = { meso: m, fragment: f };
+  }
+  saveData();
+  closeModal();
+  render();
+}
+function deleteEntry() {
+  if (!state.editingDate) return;
+  delete state.data[state.editingDate];
+  saveData();
+  closeModal();
+  render();
+}
+
+// ---------- 월 이동 ----------
+function changeMonth(delta) {
+  state.viewMonth += delta;
+  if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+  if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+  render();
+}
+
+// ---------- 초기화 ----------
+function init() {
+  loadState();
+  const now = new Date();
+  state.viewYear = now.getFullYear();
+  state.viewMonth = now.getMonth();
+
+  const priceInput = document.getElementById('fragmentPrice');
+  priceInput.value = state.fragmentPrice || '';
+  priceInput.addEventListener('input', () => {
+    state.fragmentPrice = Number(priceInput.value) || 0;
+    savePrice();
+    render();
+    updateModalTotal();
+  });
+
+  document.getElementById('inputMeso').addEventListener('input', updateModalTotal);
+  document.getElementById('inputFragment').addEventListener('input', updateModalTotal);
+
+  document.getElementById('modal').addEventListener('click', (e) => {
+    if (e.target.id === 'modal') closeModal();
+  });
+
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
